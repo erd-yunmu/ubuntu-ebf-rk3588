@@ -121,11 +121,21 @@ boot_uuid=$(uuidgen)
 # Generate random uuid for rootfs
 root_uuid=$(uuidgen)
 
+# Disable orphan_file when the host e2fsprogs supports it: the older e2fsck
+# shipped in Ubuntu 22.04 images cannot check such a filesystem.
+mkfs_ext4_opts=()
+mkfs_probe="$(mktemp /tmp/mkfs-probe.XXXXXX)"
+truncate -s 32M "${mkfs_probe}"
+if mkfs.ext4 -F -q -O ^orphan_file "${mkfs_probe}" > /dev/null 2>&1; then
+    mkfs_ext4_opts=(-O ^orphan_file)
+fi
+rm -f "${mkfs_probe}"
+
 # Create filesystems on partitions
 dd if=/dev/zero of="${disk}${partition_char}1" bs=1KB count=10 > /dev/null
-mkfs.ext4 -U "${boot_uuid}" -L system-boot "${disk}${partition_char}1"
+mkfs.ext4 "${mkfs_ext4_opts[@]}" -U "${boot_uuid}" -L system-boot "${disk}${partition_char}1"
 dd if=/dev/zero of="${disk}${partition_char}2" bs=1KB count=10 > /dev/null
-mkfs.ext4 -U "${root_uuid}" -L writable "${disk}${partition_char}2"
+mkfs.ext4 "${mkfs_ext4_opts[@]}" -U "${root_uuid}" -L writable "${disk}${partition_char}2"
 
 # Mount partitions
 mkdir -p ${mount_point}/{system-boot,writable} 
