@@ -375,7 +375,7 @@ gnome-user-docs-zh-hans fonts-arphic-ukai thunderbird-locale-zh-hans \
 fonts-arphic-uming ibus-table-quick-classic fonts-noto-cjk-extra \
 ibus-chewing libreoffice-help-zh-cn language-pack-gnome-zh-hant \
 thunderbird-locale-zh-cn thunderbird-locale-zh-tw
-apt install -y $(check-language-support)
+apt install -y \$(check-language-support)
 
 # Install Chromium RKMPP local packages and resolve dependencies with APT
 if compgen -G "/tmp/chromium-rkmpp-deb-bundle/*.deb" > /dev/null; then
