@@ -473,6 +473,9 @@ cp ${overlay_dir}/etc/apparmor.d/who ${chroot_dir}/etc/apparmor.d/who
 mkdir -p ${chroot_dir}/etc/apparmor.d/local
 cp ${overlay_dir}/etc/apparmor.d/local/fusermount3 ${chroot_dir}/etc/apparmor.d/local/fusermount3
 
+# Fix AppArmor cupsd access and silence expected net_admin denial
+cp ${overlay_dir}/etc/apparmor.d/local/usr.sbin.cupsd ${chroot_dir}/etc/apparmor.d/local/usr.sbin.cupsd
+
 # Update initramfs
 chroot ${chroot_dir} /bin/bash -c "update-initramfs -u"
 
