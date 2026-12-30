@@ -38,11 +38,13 @@ static void draw_encoded_bitmap(ushort **fbp, ushort col, int cnt)
 	*fbp = fb;
 }
 
-static void video_display_rle8_bitmap(struct udevice *dev,
-				      struct bmp_image *bmp, ushort *cmap,
-				      uchar *fb, int x_off, int y_off)
+static int video_display_rle8_bitmap(struct udevice *dev,
+				     struct bmp_image *bmp, ushort *cmap,
+				     uchar *fb, int x_off, int y_off)
 {
 	struct video_priv *priv = dev_get_uclass_priv(dev);
+	uchar *fb_start = priv->fb;
+	uchar *fb_end = (uchar *)priv->fb + priv->fb_size;
 	uchar *bmap;
 	ulong width, height;
 	ulong cnt, runlen;
@@ -91,6 +93,8 @@ static void video_display_rle8_bitmap(struct udevice *dev,
 							cnt = width - x;
 						else
 							cnt = runlen;
+						if (fb < fb_start || fb + cnt * 2 > fb_end)
+							return -EINVAL;
 						draw_unencoded_bitmap(
 							(ushort **)&fb,
 							bmap, cmap, cnt);
@@ -117,6 +121,8 @@ static void video_display_rle8_bitmap(struct udevice *dev,
 						cnt = width - x;
 					else
 						cnt = runlen;
+					if (fb < fb_start || fb + cnt * 2 > fb_end)
+						return -EINVAL;
 					draw_encoded_bitmap((ushort **)&fb,
 						cmap[bmap[1]], cnt);
 				}
@@ -125,6 +131,8 @@ static void video_display_rle8_bitmap(struct udevice *dev,
 			bmap += 2;
 		}
 	}
+
+	return 0;
 }
 #endif
 
@@ -277,8 +285,8 @@ int video_bmp_display(struct udevice *dev, ulong bmp_image, int x, int y,
 				printf("Error: only support 16 bpix");
 				return -EPROTONOSUPPORT;
 			}
-			video_display_rle8_bitmap(dev, bmp, cmap_base, fb, x,
-						  y);
+			if (video_display_rle8_bitmap(dev, bmp, cmap_base, fb, x, y))
+				return -EINVAL;
 			break;
 		}
 #endif

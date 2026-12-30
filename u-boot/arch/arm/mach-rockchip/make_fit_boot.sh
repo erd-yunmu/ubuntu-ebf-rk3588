@@ -13,7 +13,7 @@ if [ ! -f ${srctree}/images/ramdisk ]; then
 fi
 
 if [ "${COMPRESSION}" == "gzip" ]; then
-	gzip -k -f -9 ${srctree}/images/kernel
+	gzip -k -n -f -9 ${srctree}/images/kernel
 	SUFFIX=".gz"
 elif [ "${COMPRESSION}" == "lz4" ]; then
 	${srctree}/scripts/compress.sh lz4 ${srctree}/images/kernel
