@@ -382,7 +382,7 @@ if [ -n "${root_src}" ]; then
 	esac
 	case "${pk}" in
 		mmcblk*)
-			read -r mmc_type < "/sys/block/${pk}/device/type" 2>/dev/null
+			read -r mmc_type 2>/dev/null < "/sys/block/${pk}/device/type"
 			case "${mmc_type}" in
 				SD) storage_label="SD 卡" ;;
 				MMC) storage_label="eMMC" ;;
@@ -411,7 +411,8 @@ for blk in /sys/block/mmcblk*; do
 	[ -d "${blk}" ] || continue
 	name="${blk##*/}"
 	[ "${name}" = "${pk:-}" ] && continue
-	read -r mmc_type < "${blk}/device/type" 2>/dev/null
+	[ -f "${blk}/device/type" ] || continue
+	read -r mmc_type 2>/dev/null < "${blk}/device/type"
 	[ "${mmc_type}" = "MMC" ] || continue
 	[ -e "${blk}/size" ] || continue
 	cap10=$(( $(<"${blk}/size") * 10 / 2097152 ))
