@@ -3,6 +3,8 @@ include <tunables/global>
 
 profile who @{coreutil_dirs}who {
   include <abstractions/base>
+  # Rust coreutils who reads /etc/nsswitch.conf and /etc/passwd
+  include <abstractions/nameservice-strict>
   # who can theoretically take an arbitrary file argument but there seems to be
   # no common reason why one would want to pass a file not listed in the below
   # abstraction, or their rotated equivalents
@@ -27,6 +29,9 @@ profile who @{coreutil_dirs}who {
 
   # Language files for localization
   /usr/share/coreutils/locales/uucore/*.ftl r,
+
+  /run/systemd/sessions/@{int} r,
+  /run/systemd/sessions/* r,
 
   # who sends the "exists" signal via kill(pid, 0)
   capability kill,
