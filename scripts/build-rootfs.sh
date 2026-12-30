@@ -274,6 +274,16 @@ cp ${overlay_dir}/usr/local/bin/ebf-config ${chroot_dir}/usr/local/bin/ebf-confi
 chmod +x ${chroot_dir}/usr/local/bin/ebf-config
 cp ${overlay_dir}/etc/mac-lookup/ids.txt ${chroot_dir}/etc/mac-lookup/ids.txt
 
+# RKNPU2 runtime, tools and models
+mkdir -p ${chroot_dir}/usr/lib ${chroot_dir}/usr/bin ${chroot_dir}/usr/share/model
+cp ${overlay_dir}/usr/lib/librknnrt.so ${chroot_dir}/usr/lib/librknnrt.so
+cp ${overlay_dir}/usr/bin/rknn_common_test ${overlay_dir}/usr/bin/rknn_server \
+   ${overlay_dir}/usr/bin/start_rknn.sh ${overlay_dir}/usr/bin/restart_rknn.sh ${chroot_dir}/usr/bin/
+chmod 0755 ${chroot_dir}/usr/bin/rknn_common_test ${chroot_dir}/usr/bin/rknn_server \
+   ${chroot_dir}/usr/bin/start_rknn.sh ${chroot_dir}/usr/bin/restart_rknn.sh
+cp -r ${overlay_dir}/usr/share/model/* ${chroot_dir}/usr/share/model/
+chroot ${chroot_dir} /bin/bash -c "ldconfig"
+
 # Add realtek bluetooth firmware to initrd 
 cp ${overlay_dir}/usr/share/initramfs-tools/hooks/rtl-bt ${chroot_dir}/usr/share/initramfs-tools/hooks/rtl-bt
 
