@@ -1,0 +1,4 @@
+# CUPS reads paper specifications
+/etc/paperspecs r,
+# Upstream profile does not grant net_admin; deny explicitly to silence audit
+deny capability net_admin,
