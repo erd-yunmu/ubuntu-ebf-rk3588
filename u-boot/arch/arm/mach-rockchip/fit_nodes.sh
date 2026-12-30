@@ -206,16 +206,15 @@ function gen_bl32_node()
 		return
 	fi
 
+	# Pack BL32 only when TEE is explicitly provided by the build.
+	if [ -z "${TEE}" ]; then
+		return
+	fi
+
 	if [ "${ARCH}" == "arm" ]; then
 		# If not AArch32 mode
 		if ! grep  -q '^CONFIG_ARM64_BOOT_AARCH32=y' .config ; then
 			ENTRY="entry = <"${TEE_LOAD_ADDR}">;"
-
-			# Pack BL32 when TEE is explicitly provided by the build.
-			if [ -z "${TEE}" ]; then
-				return
-			fi
-
 		fi
 	fi
 
