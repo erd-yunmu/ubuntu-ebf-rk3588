@@ -1,0 +1,6 @@
+# Upstream deliberately withholds these capabilities; deny them explicitly
+# so the kernel does not emit audit messages for every fusermount3 start.
+deny capability dac_override,
+deny capability setuid,
+# fusermount3 makes / private before mounting; upstream profile does not allow it
+deny mount options=(rw, rprivate) -> /,

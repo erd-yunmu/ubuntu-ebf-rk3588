@@ -469,6 +469,10 @@ cp ${overlay_dir}/etc/wireplumber/main.lua.d/51-alsa-custom.lua ${chroot_dir}/et
 mkdir -p ${chroot_dir}/etc/apparmor.d/
 cp ${overlay_dir}/etc/apparmor.d/who ${chroot_dir}/etc/apparmor.d/who
 
+# Silence expected AppArmor denials from fusermount3
+mkdir -p ${chroot_dir}/etc/apparmor.d/local
+cp ${overlay_dir}/etc/apparmor.d/local/fusermount3 ${chroot_dir}/etc/apparmor.d/local/fusermount3
+
 # Update initramfs
 chroot ${chroot_dir} /bin/bash -c "update-initramfs -u"
 
