@@ -104,6 +104,28 @@ static int device_bind_common(struct udevice *parent, const struct driver *drv,
 		}
 	}
 #endif
+
+#ifdef CONFIG_USING_KERNEL_DTB_V2
+	/*
+	 * Keep the U-Boot udevice when the kernel dtb describes an UFS node
+	 * that is already bound.  The UFS driver binds a SCSI child at bind
+	 * time, so binding the same node twice creates two SCSI controllers
+	 * for one piece of hardware; probing both re-initializes the
+	 * controller and leaves UTRL pointing at the last instance's UTRD,
+	 * which makes every command fail with OCS=0xf.
+	 */
+	if ((gd->flags & GD_FLG_KDTB_READY) && drv->id == UCLASS_UFS) {
+		list_for_each_entry(dev, &uc->dev_head, uclass_node) {
+			if (!strcmp(name, dev->name)) {
+				debug("keep U-Boot dev %s, skip kernel one\n",
+				      dev->name);
+				dev->node = node;
+				return 0;
+			}
+		}
+	}
+#endif
+
 	dev = calloc(1, sizeof(struct udevice));
 	if (!dev)
 		return -ENOMEM;

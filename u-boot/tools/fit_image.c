@@ -62,10 +62,19 @@ static int fdt_shrink_to_minimum(void *blob, uint extrasize)
 	/* Change the fdt header to reflect the correct size */
 	fdt_set_totalsize(blob, actualsize);
 
-	/* Add the new reservation */
-	ret = fdt_add_mem_rsv(blob, (uintptr_t)blob, actualsize);
-	if (ret < 0)
-		return ret;
+	/*
+	 * Add the new reservation. The address is the *host* heap address of
+	 * the FDT blob, which is meaningless in the packed image (the device
+	 * relocates its own FDT) and varies run to run with ASLR -- it is
+	 * deleted again by the lookup at the top of this function. Reproducible
+	 * builds (SOURCE_DATE_EPOCH set) must not leak it, or every rebuild of
+	 * an otherwise identical FIT differs.
+	 */
+	if (!getenv("SOURCE_DATE_EPOCH")) {
+		ret = fdt_add_mem_rsv(blob, (uintptr_t)blob, actualsize);
+		if (ret < 0)
+			return ret;
+	}
 
 	return actualsize;
 }
