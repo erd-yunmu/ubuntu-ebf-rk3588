@@ -47,19 +47,30 @@ setup_mac() {
         [ -e "${dev}" ] || continue
         iface="$(basename "${dev}")"
         link="${NET_DIR}/${NET_LINK_PREFIX}-${iface}.link"
-        [ -f "${link}" ] && continue
         mac="$(mac_for_iface "${id}" "${iface}")"
-        {
-            echo "[Match]"
-            echo "OriginalName=${iface}"
-            echo
-            echo "[Link]"
-            echo "MACAddress=${mac}"
-        } > "${link}"
+        link_mac="$(sed -n 's/^MACAddress=//p' "${link}" 2> /dev/null | head -n 1)"
+        link_changed="N"
+        if [ "${link_mac}" != "${mac}" ]; then
+            {
+                echo "[Match]"
+                echo "OriginalName=${iface}"
+                echo
+                echo "[Link]"
+                echo "MACAddress=${mac}"
+            } > "${link}"
+            link_changed="Y"
+        fi
         cur="$(cat "${dev}/address" 2> /dev/null)"
         if [ "${cur}" != "${mac}" ]; then
-            ip link set dev "${iface}" address "${mac}" 2> /dev/null \
-                && llog_prefixed "iface ${iface}: MAC set to ${mac} (link file created)"
+            if ip link set dev "${iface}" address "${mac}" 2> /dev/null; then
+                if [ "${link_changed}" = "Y" ]; then
+                    llog_prefixed "iface ${iface}: MAC set to ${mac} (link file updated)"
+                else
+                    llog_prefixed "iface ${iface}: MAC set to ${mac} (link file unchanged)"
+                fi
+            fi
+        elif [ "${link_changed}" = "Y" ]; then
+            llog_prefixed "iface ${iface}: link file updated to ${mac}"
         fi
     done
 
