@@ -867,7 +867,6 @@ static int rkusb_do_switch_storage(struct fsg_common *common)
 	case BOOT_TYPE_SATA:
 		type = IF_TYPE_SCSI;
 		devnum = 0;
-		scsi_scan(true);
 		break;
 #endif
 	case BOOT_TYPE_PCIE:
@@ -881,6 +880,15 @@ static int rkusb_do_switch_storage(struct fsg_common *common)
 
 	if (cur_type == type && cur_devnum == devnum)
 		return 0;
+
+#if defined(CONFIG_SCSI) && defined(CONFIG_CMD_SCSI) && (defined(CONFIG_AHCI) || defined(CONFIG_UFS))
+	if (type == IF_TYPE_SCSI) {
+		int ret = scsi_scan(true);
+
+		if (ret)
+			return ret;
+	}
+#endif
 
 #if CONFIG_IS_ENABLED(SUPPORT_USBPLUG)
 	block_dev = usbplug_blk_get_devnum_by_type(type, devnum);

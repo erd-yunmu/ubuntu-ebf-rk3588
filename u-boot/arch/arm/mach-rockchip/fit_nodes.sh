@@ -26,7 +26,7 @@ DRAM_BASE_VAL=`sed -n "/CONFIG_SYS_SDRAM_BASE=/s/CONFIG_SYS_SDRAM_BASE=//p" ${sr
 # compression
 if [ "${COMPRESSION}" == "gzip" ]; then
 	SUFFIX=".gz"
-	COMPRESS_CMD="gzip -kf9"
+	COMPRESS_CMD="gzip -knf9"
 elif [ "${COMPRESSION}" == "lzma" ]; then
 	SUFFIX=".lzma"
 	COMPRESS_CMD="${srctree}/scripts/compress.sh lzma"
