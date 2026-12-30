@@ -179,6 +179,108 @@ images/ubuntu-24.04-desktop-arm64-lubancat-generic-rk3576.img.xz
 images/ubuntu-24.04-desktop-arm64-lubancat-generic-rk3576.img.xz.sha256
 ```
 
+# 单独安装内核和 U-Boot
+
+如果只需要更新内核或 U-Boot，不必重新烧录整包镜像，可以编译出 deb 包后在板端安装。
+
+## 编译产物
+
+```bash
+sudo ./build.sh kernel   # 生成 build/linux-image-*.deb、build/linux-headers-*.deb
+sudo ./build.sh uboot    # 生成 build/u-boot-lubancat-generic-<平台>_*.deb
+```
+
+例如 RK3576：
+
+```text
+build/linux-image-6.1.172_6.1.172-1_arm64.deb
+build/linux-headers-6.1.172_6.1.172-1_arm64.deb
+build/u-boot-lubancat-generic-rk3576_*_arm64.deb
+```
+
+RK3588 的 U-Boot 包名为 `u-boot-lubancat-generic-rk3588_*_arm64.deb`。
+
+## 安装内核
+
+把编译出的内核包拷贝到板子并安装：
+
+```bash
+scp build/linux-image-*.deb build/linux-headers-*.deb cat@<板卡IP>:/tmp/
+
+ssh cat@<板卡IP>
+sudo apt install /tmp/linux-image-*.deb /tmp/linux-headers-*.deb
+sudo reboot
+```
+
+安装时，`/etc/initramfs/post-update.d/zz-update-firmware` 会自动完成：
+
+- 把 `/boot/vmlinuz-<版本>` 复制到 `/boot/firmware/vmlinuz`
+- 把 `/boot/initrd.img-<版本>` 复制到 `/boot/firmware/initrd.img`
+- 把 `/usr/lib/linux-image-<版本>/` 下的设备树复制到 `/boot/firmware/dtbs/`
+- 把 `dtbs/rockchip/overlay` 移动到 `/boot/firmware/dtb/overlay`
+
+如果自动更新没有生效，可在板端手动复制（`<版本>` 替换为实际内核版本）：
+
+```bash
+VER=$(ls /boot/vmlinuz-* | sort -V | tail -n1 | sed 's|.*/vmlinuz-||')
+sudo cp /boot/vmlinuz-$VER /boot/firmware/vmlinuz
+sudo cp /boot/initrd.img-$VER /boot/firmware/initrd.img
+sudo rm -rf /boot/firmware/dtbs
+sudo mkdir -p /boot/firmware/dtbs
+sudo cp -r /usr/lib/linux-image-$VER/. /boot/firmware/dtbs/
+if [ -d /boot/firmware/dtbs/rockchip/overlay ]; then
+    sudo rm -rf /boot/firmware/dtb/overlay
+    sudo mkdir -p /boot/firmware/dtb
+    sudo mv /boot/firmware/dtbs/rockchip/overlay /boot/firmware/dtb/overlay
+fi
+sync
+sudo reboot
+```
+
+## 安装 U-Boot
+
+以 RK3576 为例，先安装 deb 包，再写入引导介质：
+
+```bash
+scp build/u-boot-lubancat-generic-rk3576_*_arm64.deb cat@<板卡IP>:/tmp/
+
+ssh cat@<板卡IP>
+sudo dpkg -i /tmp/u-boot-lubancat-generic-rk3576_*_arm64.deb
+sudo u-boot-install /dev/mmcblk0
+sudo reboot
+```
+
+说明：
+
+- `dpkg -i` 只会把新文件安装到 `/usr/lib/u-boot/`，不会自动写入磁盘，必须再执行 `u-boot-install`。
+- `u-boot-install /dev/mmcblk0` 会把 `idbloader.img` 写到 32KB 偏移、把 `u-boot.itb` 写到 8MB 偏移；请先用 `lsblk` 确认 `/dev/mmcblk0` 是实际启动的 SD/eMMC 设备。
+- 从 NVMe 启动、引导程序放在 eMMC 上时，同样对 eMMC 设备执行 `u-boot-install`。
+- 从 SPI NOR 启动时改用：
+  ```bash
+  sudo u-boot-install-mtd /dev/mtdblock0
+  ```
+- 建议刷写前备份原 U-Boot 区域：
+  ```bash
+  sudo dd if=/dev/mmcblk0 of=/home/cat/uboot-backup.img bs=1M count=16
+  ```
+
+## 验证
+
+重启后检查：
+
+```bash
+uname -a
+ls -l /boot/firmware/vmlinuz /boot/firmware/initrd.img
+cat /proc/cmdline
+```
+
+- `uname -a` 应显示新内核版本和编译时间；
+- `/boot/firmware/vmlinuz` 的修改时间应与本次安装一致；
+- `/proc/cmdline` 中如包含 `androidboot.fwver`，可确认 DDR/BL31/U-Boot 版本已更新；
+- 系统启动、屏幕显示、网络、音频等功能正常。
+
+> 如需一次性同时更新内核、U-Boot 和 rootfs，仍建议执行 `sudo ./build.sh all` 生成完整镜像后按“安装”章节重新烧录。
+
 ---
 
 Ubuntu is a trademark of Canonical Ltd. Rockchip is a trademark of Fuzhou Rockchip Electronics Co., Ltd. The Ubuntu Rockchip project is not affiliated with Canonical Ltd or Fuzhou Rockchip Electronics Co., Ltd. All other product names, logos, and brands are property of their respective owners. The Ubuntu name is owned by [Canonical Limited](https://ubuntu.com/).
