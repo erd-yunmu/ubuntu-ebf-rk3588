@@ -985,10 +985,10 @@ static int hw_cipher_crypt(const u8 *in, u8 *out, u64 len,
 	struct crypto_lli_desc *data_desc = NULL, *aad_desc = NULL;
 	u8 *dma_in = NULL, *dma_out = NULL, *aad_tmp = NULL;
 	u32 rk_mode = RK_GET_RK_MODE(mode);
-	u32 reg_ctrl = 0, tmp_len = 0;
+	u32 reg_ctrl = 0, dma_len = 0;
 	u32 expt_int = 0, mask = 0;
 	u32 key_chn = g_key_chn;
-	u32 tmp, dst_len = 0;
+	u32 tmp;
 	int ret = -1;
 
 	if (rk_mode == RK_MODE_CTS && len <= AES_BLOCK_SIZE) {
@@ -996,38 +996,53 @@ static int hw_cipher_crypt(const u8 *in, u8 *out, u64 len,
 		return -EINVAL;
 	}
 
-	tmp_len = (rk_mode == RK_MODE_CTR) ? ROUNDUP(len, AES_BLOCK_SIZE) : len;
+	if (len > U32_MAX) {
+		printf("cipher length %llu too large\n", (unsigned long long)len);
+		return -EINVAL;
+	}
+
+	dma_len = (rk_mode == RK_MODE_CTR) ? ROUNDUP(len, AES_BLOCK_SIZE) : len;
 
 	data_desc = align_malloc(sizeof(*data_desc), LLI_ADDR_ALIGN_SIZE);
 	if (!data_desc)
 		goto exit;
 
-	if (IS_ALIGNED((ulong)in, DATA_ADDR_ALIGN_SIZE) && tmp_len == len)
-		dma_in = (void *)in;
+	/*
+	 * The DMA engine needs an address aligned buffer of the final length.
+	 * If the caller's input does not qualify, copy it through a bounce
+	 * buffer.
+	 */
+	if (IS_ALIGNED((ulong)in, DATA_ADDR_ALIGN_SIZE) && dma_len == len)
+		dma_in = (u8 *)in;
 	else
-		dma_in = align_malloc(tmp_len, DATA_ADDR_ALIGN_SIZE);
+		dma_in = align_malloc(dma_len, DATA_ADDR_ALIGN_SIZE);
 	if (!dma_in)
 		goto exit;
 
 	if (out) {
 		if (IS_ALIGNED((ulong)out, DATA_ADDR_ALIGN_SIZE) &&
-		    tmp_len == len)
+		    dma_len == len)
 			dma_out = out;
+		else if (out == in)
+			/* in place: reuse the input bounce buffer */
+			dma_out = dma_in;
 		else
-			dma_out = align_malloc(tmp_len, DATA_ADDR_ALIGN_SIZE);
+			dma_out = align_malloc(dma_len, DATA_ADDR_ALIGN_SIZE);
 		if (!dma_out)
 			goto exit;
-		dst_len = tmp_len;
 	}
 
 	memset(data_desc, 0x00, sizeof(*data_desc));
-	if (dma_in != in)
+	if (dma_in != in) {
 		memcpy(dma_in, in, len);
+		if (dma_len > len)
+			memset(dma_in + len, 0x00, dma_len - len);
+	}
 
 	data_desc->src_addr    = (u32)virt_to_phys(dma_in);
-	data_desc->src_len     = tmp_len;
-	data_desc->dst_addr    = (u32)virt_to_phys(dma_out);
-	data_desc->dst_len     = dst_len;
+	data_desc->src_len     = dma_len;
+	data_desc->dst_addr    = dma_out ? (u32)virt_to_phys(dma_out) : 0;
+	data_desc->dst_len     = out ? dma_len : 0;
 	data_desc->dma_ctrl    = LLI_DMA_CTRL_LAST;
 
 	if (IS_MAC_MODE(rk_mode)) {
@@ -1079,7 +1094,7 @@ static int hw_cipher_crypt(const u8 *in, u8 *out, u64 len,
 
 			/* read iv data from reg */
 			get_iv_reg(key_chn, aad_tmp, AES_BLOCK_SIZE);
-			ccm_compose_aad_iv(aad_tmp, tmp_len, aad_len, tag_len);
+			ccm_compose_aad_iv(aad_tmp, dma_len, aad_len, tag_len);
 			memcpy(aad_tmp + AES_BLOCK_SIZE, padding, padding_size);
 
 			memcpy(aad_tmp + AES_BLOCK_SIZE + padding_size,
@@ -1098,7 +1113,7 @@ static int hw_cipher_crypt(const u8 *in, u8 *out, u64 len,
 			}
 
 			set_aad_len_reg(key_chn, aad_tmp_len);
-			set_pc_len_reg(key_chn, tmp_len);
+			set_pc_len_reg(key_chn, dma_len);
 		}
 
 		aad_desc->src_addr = (u32)virt_to_phys(aad_tmp);
@@ -1115,8 +1130,10 @@ static int hw_cipher_crypt(const u8 *in, u8 *out, u64 len,
 	}
 
 	cache_op_inner(DCACHE_AREA_CLEAN, data_desc, sizeof(*data_desc));
-	cache_op_inner(DCACHE_AREA_CLEAN, dma_in, tmp_len);
-	cache_op_inner(DCACHE_AREA_INVALIDATE, dma_out, tmp_len);
+	cache_op_inner(DCACHE_AREA_CLEAN, dma_in, dma_len);
+	/* MAC only: there is no destination buffer at all */
+	if (dma_out)
+		cache_op_inner(DCACHE_AREA_INVALIDATE, dma_out, dma_len);
 
 	/* din_swap set 1, dout_swap set 1, default 1. */
 	crypto_write(0x00030003, CRYPTO_FIFO_CTL);
@@ -1143,7 +1160,7 @@ static int hw_cipher_crypt(const u8 *in, u8 *out, u64 len,
 			get_tag_from_reg(key_chn, tag, AES_BLOCK_SIZE);
 		}
 	} else {
-		dump_crypto_state(data_desc, tmp, expt_int, in, out, len, ret);
+		dump_crypto_state(data_desc, tmp, expt_int, in, out, (u32)len, ret);
 		ret = -1;
 	}
 
@@ -1151,11 +1168,15 @@ exit:
 	crypto_write(0xffff0000, CRYPTO_BC_CTL);//bc_ctl disable
 	align_free(data_desc);
 	align_free(aad_desc);
-	if (dma_in != in)
+	if (dma_in && dma_in != in) {
+		memset(dma_in, 0x00, dma_len);
 		align_free(dma_in);
-	if (out && dma_out != out)
+	}
+	if (out && dma_out != out && dma_out != dma_in) {
+		memset(dma_out, 0x00, dma_len);
 		align_free(dma_out);
-	if (aad && aad != aad_tmp)
+	}
+	if (aad_tmp && (!aad || aad != aad_tmp))
 		align_free(aad_tmp);
 
 	return ret;

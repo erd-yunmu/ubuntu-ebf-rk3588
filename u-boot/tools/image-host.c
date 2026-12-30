@@ -14,6 +14,23 @@
 #include <image.h>
 #include <version.h>
 
+/*
+ * Timestamp to embed in the per-image nodes. Reproducible builds set
+ * SOURCE_DATE_EPOCH so the FIT is byte-identical across rebuilds; otherwise
+ * fall back to the wall clock. (The root-node timestamp in fit_image.c already
+ * honors SOURCE_DATE_EPOCH via imagetool_get_source_date(); this covers the
+ * image/configuration nodes written from here.)
+ */
+static time_t fit_image_build_timestamp(void)
+{
+	char *source_date_epoch = getenv("SOURCE_DATE_EPOCH");
+
+	if (source_date_epoch)
+		return (time_t)strtol(source_date_epoch, NULL, 10);
+
+	return time(NULL);
+}
+
 /**
  * fit_set_hash_value - set hash value in requested has node
  * @fit: pointer to the FIT format image header
@@ -130,7 +147,7 @@ static int fit_image_write_sig(void *fit, int noffset, uint8_t *value,
 	if (comment && !ret)
 		ret = fdt_setprop_string(fit, noffset, "comment", comment);
 	if (!ret)
-		ret = fit_set_timestamp(fit, noffset, time(NULL));
+		ret = fit_set_timestamp(fit, noffset, fit_image_build_timestamp());
 	if (region_prop && !ret) {
 		uint32_t strdata[2];
 

@@ -35,8 +35,10 @@ DECLARE_GLOBAL_DATA_PTR;
 #define SYS_GRF_SOC_CON12	0x0030
 
 #define GPIO0_IOC_BASE		0x26040000
+#define GPIO0A_IOMUX_SEL_H	0x0004
 #define GPIO0B_PULL_L		0x0024
 #define GPIO0B_IE_L		0x002C
+#define GPIO0B_IOMUX_SEL_H	0x2000
 
 #define TOP_IOC_BASE		0x26044000
 #define GPIO1A_IOMUX_SEL_L	0x0020
@@ -51,6 +53,7 @@ DECLARE_GLOBAL_DATA_PTR;
 #define GPIO2A_IOMUX_SEL_H	0x0044
 
 #define VCCIO_IOC_BASE		0x26046000
+#define VCCIO_IOC_GPIO1A_PUL	0x110
 #define VCCIO_IOC_GPIO1C_PUL	0x118
 #define VCCIO_IOC_GPIO1D_PUL	0x11C
 #define VCCIO_IOC_GPIO2A_PUL	0x120
@@ -205,8 +208,11 @@ void board_set_iomux(enum if_type if_type, int devnum, int routing)
 			writel(0xffff1111, TOP_IOC_BASE + GPIO1A_IOMUX_SEL_H);
 			writel(0xffff1111, TOP_IOC_BASE + GPIO1B_IOMUX_SEL_L);
 		} else if (devnum == 1) {
+			/* SDMMC0 DATA, CMD, CLK, DETN, PWREN */
 			writel(0xffff1111, TOP_IOC_BASE + GPIO2A_IOMUX_SEL_L);
 			writel(0x00ff0011, TOP_IOC_BASE + GPIO2A_IOMUX_SEL_H);
+			writel(0xf0001000, GPIO0_IOC_BASE + GPIO0A_IOMUX_SEL_H);
+			writel(0x0f000100, GPIO0_IOC_BASE + GPIO0B_IOMUX_SEL_H);
 			/* Pull up */
 			writel(0x0FFF0FFF, VCCIO_IOC_BASE + VCCIO_IOC_GPIO2A_PUL);
 		}
@@ -449,6 +455,23 @@ int arch_cpu_init(void)
 	 */
 	board_set_iomux(IF_TYPE_MTD, 0, 0);
 #endif /* #if defined(CONFIG_ROCKCHIP_EMMC_IOMUX) */
+
+#ifdef CONFIG_SPL_BUILD
+	/*
+	 * If FSPI is used as the boot iomux, set its D0~D3 pins to pull-up
+	 * to avoid floating. Detect the active routing by its iomux.
+	 */
+	if (readl(TOP_IOC_BASE + GPIO1A_IOMUX_SEL_L) == 0x2222) {
+		/* FSPI0 M0: GPIO1_A0~A3 (D0~D3) */
+		writel(0x00ff00ff, VCCIO_IOC_BASE + VCCIO_IOC_GPIO1A_PUL);
+	} else if (readl(TOP_IOC_BASE + GPIO2A_IOMUX_SEL_L) == 0x2222) {
+		/* FSPI1 M0: GPIO2_A0~A3 (D0~D3) */
+		writel(0x00ff00ff, VCCIO_IOC_BASE + VCCIO_IOC_GPIO2A_PUL);
+	} else if (readl(TOP_IOC_BASE + GPIO1C_IOMUX_SEL_H) == 0x3333) {
+		/* FSPI1 M1: GPIO1_C4~C7 (D0~D3) */
+		writel(0xff00ff00, VCCIO_IOC_BASE + VCCIO_IOC_GPIO1C_PUL);
+	}
+#endif
 
 	return 0;
 }
