@@ -1,2 +1,2 @@
-debian/rkbin/rk3576_bl31_v1.14.elf
-debian/rkbin/rk3576_ddr_lp4_1848MHz_lp5_2736MHz_v1.09.bin
+debian/rkbin/rk3576_bl31_v1.25.elf
+debian/rkbin/rk3576_ddr_lp4_1848MHz_lp5_2736MHz_v1.15.bin
