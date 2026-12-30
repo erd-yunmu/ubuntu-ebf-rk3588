@@ -15,6 +15,7 @@
 - **图形**：Mesa 26.2.3（Panfrost / PanVK），OpenGL ES 与 Vulkan 硬件加速
 - **视频**：Rockchip MPP 硬解；Chromium 流畅播放 4K YouTube，MPV / GStreamer 4K 播放
 - **NPU**：内置 RKNPU2 Runtime 2.3.0、`rknn_common_test` 及 RK3576/RK3588 模型
+- **系统信息**：内置 `ebf-config`，一键查看板卡、SoC、内核、GPU/CPU/NPU/VPU、MPP、RKMPP、RKRGA、Chromium、eMMC、网络等状态
 
 # 获取与校验
 
@@ -69,6 +70,50 @@
 
 - 预设账户：用户 `cat` / 密码 `temppwd`
 - 支持 HDMI 与串口登录。
+
+# 查看系统信息
+
+板端内置 `ebf-config` 命令，可在终端或 SSH 中直接运行，查看当前系统与硬件状态：
+
+```bash
+ebf-config
+```
+
+输出内容包括：
+
+- 板卡型号、SoC、Ubuntu 版本、内核版本及构建日期
+- 设备树、GPU/Mesa 版本
+- CPU/GPU/NPU/MPP/DDR 当前频率与最大频率
+- MPP 版本、VPU 硬件与负载、NPU 驱动版本
+- FFmpeg 版本、RKMPP 编解码能力、RKRGA 滤镜支持
+- Chromium 版本及 RKMPP 支持情况
+- eMMC 容量与根分区使用率、网口连接状态与速率
+
+示例输出（RK3576 LubanCat-3IO）：
+
+```text
+板卡型号:     EmbedFire LubanCat-3IO
+SoC:          RK3576
+Ubuntu 版本:  26.04 (resolute)
+内核版本:     6.1.172
+设备树:       rk3576-lubancat-3io.dtb
+GPU:          Mali-G52 MC3 (Panfrost)
+Mesa 版本:    26.2.3
+CPU 频率:     A53×4  2016 MHz（最大 2016 MHz）
+              A72×4  2208 MHz（最大 2208 MHz）
+GPU 频率:     900 MHz（最大 900 MHz）
+NPU 频率:     950 MHz（最大 950 MHz）
+DDR 频率:     528 MHz（最大 1848 MHz）
+MPP 版本:     1.5.0
+VPU 硬件:     RKVDEC / RKJPEGD / RKVENC / RKJPEGE / IEP2
+NPU 驱动:     0.9.8
+RKMPP 解码:   av1 h263 h264 hevc mjpeg mpeg1 mpeg2 mpeg4 vp8 vp9
+RKMPP 编码:   h264 hevc mjpeg
+RKRGA 滤镜:   overlay scale vpp
+浏览器版本:   Chromium 151.0.7922.169（支持 rkmpp）
+eMMC:         29.3G，根分区已用 40%（11G / 29G）
+网口:         2 个
+```
 
 # 编译
 
@@ -272,9 +317,11 @@ sudo reboot
 uname -a
 ls -l /boot/firmware/vmlinuz /boot/firmware/initrd.img
 cat /proc/cmdline
+ebf-config
 ```
 
 - `uname -a` 应显示新内核版本和编译时间；
+- `ebf-config` 可快速查看当前内核版本、设备树及硬件状态；
 - `/boot/firmware/vmlinuz` 的修改时间应与本次安装一致；
 - `/proc/cmdline` 中如包含 `androidboot.fwver`，可确认 DDR/BL31/U-Boot 版本已更新；
 - 系统启动、屏幕显示、网络、音频等功能正常。
